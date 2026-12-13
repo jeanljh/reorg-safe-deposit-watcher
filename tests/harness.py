@@ -166,12 +166,21 @@ class World:
         return self.send(self.transfer_call(to, amount, token))
 
     def processor(
-        self, ledger: Ledger, *, confirmations: int = 3, url: str | None = None
+        self,
+        ledger: Ledger,
+        *,
+        confirmations: int = 3,
+        url: str | None = None,
+        token: Contract | None = None,
     ) -> Processor:
         return Processor(
             RpcChain(url or self.chain.url),
             ledger,
-            token=self.token.address,
+            token=(token or self.token).address,
             addresses=self.addresses,
             confirmations=confirmations,
         )
+
+    def balance_on_chain(self, user: str, token: Contract | None = None) -> int:
+        token = token or self.token
+        return int(token.functions.balanceOf(self.addresses[user]).call())

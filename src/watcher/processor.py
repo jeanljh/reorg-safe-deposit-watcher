@@ -7,6 +7,7 @@ from collections.abc import Mapping
 from eth_utils import to_checksum_address
 
 from watcher.chain import Block, Chain
+from watcher.crashpoints import crash_point
 from watcher.ledger import Deposit, Ledger
 
 
@@ -76,8 +77,12 @@ class Processor:
             # One transaction: a block counts as processed only if its deposits are saved.
             with self.ledger.transaction():
                 self.ledger.record_block(number, block.hash)
+                if deposits:
+                    crash_point("mid_block_commit")
                 for deposit in deposits:
                     self.ledger.save_deposit(deposit)
+            if deposits:
+                crash_point("after_block_commit")
             number += 1
 
     def _deposits_in(self, block: Block) -> list[Deposit]:
@@ -102,5 +107,6 @@ class Processor:
     def _credit(self) -> None:
         tip = self.ledger.tip()
         if tip is not None:
+            crash_point("before_credit")
             # Depth is measured on the watcher's own verified chain, not the node's claimed head.
             self.ledger.credit_up_to(tip[0] - self.confirmations + 1)
