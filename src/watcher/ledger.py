@@ -90,9 +90,12 @@ class Ledger:
     def record_block(self, number: int, block_hash: str) -> None:
         self._db.execute("INSERT INTO blocks (number, hash) VALUES (?, ?)", (number, block_hash))
 
+    def forget_blocks_above(self, number: int) -> None:
+        self._db.execute("DELETE FROM blocks WHERE number > ?", (number,))
+
     def rollback_above(self, number: int) -> None:
         """Forget every block above `number` and demote the deposits that were in them."""
-        self._db.execute("DELETE FROM blocks WHERE number > ?", (number,))
+        self.forget_blocks_above(number)
         for before, after in (
             (Status.PENDING, Status.ORPHANED),
             (Status.CREDITED, Status.FLAGGED),

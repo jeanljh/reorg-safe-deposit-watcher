@@ -54,6 +54,9 @@ class FakeChain:
             return None
         return self._blocks[number][0]
 
+    def requested_amount(self, tx_hash: str) -> int:
+        raise NotImplementedError("the fake has no call data")
+
     def transfers(self, block: Block) -> list[Transfer]:
         current, contents = self._blocks[block.number]
         assert current.hash == block.hash, "asked for a block that was replaced"

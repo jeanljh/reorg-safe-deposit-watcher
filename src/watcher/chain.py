@@ -6,6 +6,7 @@ from collections import Counter
 from dataclasses import dataclass
 from typing import Protocol
 
+from eth_typing import HexStr
 from eth_utils.address import to_checksum_address
 from eth_utils.crypto import keccak
 from web3 import Web3
@@ -43,6 +44,10 @@ class Chain(Protocol):
 
     def transfers(self, block: Block) -> list[Transfer]: ...
 
+    def requested_amount(self, tx_hash: str) -> int:
+        """What a `transfer` call asked to send. Only a planted bug relies on it."""
+        ...
+
 
 def _hex(value: bytes) -> str:
     return "0x" + bytes(value).hex()
@@ -65,6 +70,11 @@ class RpcChain:
 
     def head(self) -> int:
         return int(self.w3.eth.block_number)
+
+    def requested_amount(self, tx_hash: str) -> int:
+        # `transfer(address,uint256)`: 4-byte selector, then the address, then the amount.
+        data = bytes(self.w3.eth.get_transaction(HexStr(tx_hash))["input"])
+        return int.from_bytes(data[36:68], "big")
 
     def block(self, number: int) -> Block | None:
         try:

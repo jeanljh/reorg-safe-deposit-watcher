@@ -6,7 +6,8 @@ from collections.abc import Mapping
 
 from eth_utils.address import to_checksum_address
 
-from watcher.chain import Block, Chain
+from watcher.bugs import planted
+from watcher.chain import Block, Chain, Transfer
 from watcher.crashpoints import crash_point
 from watcher.ledger import Deposit, Ledger
 
@@ -63,7 +64,10 @@ class Processor:
             number -= 1
         if number < newest:
             with self.ledger.transaction():
-                self.ledger.rollback_above(number)
+                if planted("keep_reorged_deposits"):
+                    self.ledger.forget_blocks_above(number)
+                else:
+                    self.ledger.rollback_above(number)
 
     def _ingest(self, head: int) -> None:
         tip = self.ledger.tip()
@@ -75,40 +79,65 @@ class Processor:
             parent = self.ledger.block_hash(number - 1)
             if parent is not None and block.parent_hash != parent:
                 return  # the chain moved under us: the next sync rolls back first
-            deposits = self._deposits_in(block)
-            # One transaction: a block counts as processed only if its deposits are saved.
-            with self.ledger.transaction():
-                self.ledger.record_block(number, block.hash)
-                if deposits:
-                    crash_point("mid_block_commit")
-                for deposit in deposits:
-                    self.ledger.save_deposit(deposit)
-            if deposits:
-                crash_point("after_block_commit")
+            self._save_block(block, self._deposits_in(block))
             number += 1
+
+    def _save_block(self, block: Block, deposits: list[Deposit]) -> None:
+        advance_early = planted("advance_before_saving")
+        if advance_early:
+            with self.ledger.transaction():
+                self.ledger.record_block(block.number, block.hash)
+
+        # One transaction: a block counts as processed only if its deposits are saved.
+        with self.ledger.transaction():
+            if not advance_early:
+                self.ledger.record_block(block.number, block.hash)
+            if deposits:
+                crash_point("mid_block_commit")
+            for deposit in deposits:
+                self.ledger.save_deposit(deposit)
+        if deposits:
+            crash_point("after_block_commit")
 
     def _deposits_in(self, block: Block) -> list[Deposit]:
         deposits = []
-        for transfer in self.chain.transfers(block):
+        for transfer in self._transfers(block):
             user = self.users.get(transfer.recipient)
             # Zero-value transfers are free to send and used for address poisoning.
-            if user is None or transfer.amount == 0 or transfer.token != self.token:
+            if user is None or transfer.amount == 0:
                 continue
+            if transfer.token != self.token and not planted("accept_any_token"):
+                continue
+
+            position, amount = transfer.position, transfer.amount
+            if planted("identify_by_block_log_index"):
+                position = transfer.log_index
+            if planted("credit_requested_amount"):
+                amount = self.chain.requested_amount(transfer.tx_hash)
             deposits.append(
                 Deposit(
                     tx_hash=transfer.tx_hash,
-                    position=transfer.position,
+                    position=position,
                     user_id=user,
-                    amount=transfer.amount,
+                    amount=amount,
                     block_number=block.number,
                     block_hash=block.hash,
                 )
             )
         return deposits
 
+    def _transfers(self, block: Block) -> list[Transfer]:
+        try:
+            return self.chain.transfers(block)
+        except Exception:
+            if planted("skip_block_on_rpc_error"):
+                return []
+            raise
+
     def _credit(self) -> None:
         tip = self.ledger.tip()
         if tip is not None:
             crash_point("before_credit")
             # Depth is measured on the watcher's own verified chain, not the node's claimed head.
-            self.ledger.credit_up_to(tip[0] - self.confirmations + 1)
+            depth = 1 if planted("credit_before_confirmed") else self.confirmations
+            self.ledger.credit_up_to(tip[0] - depth + 1)
