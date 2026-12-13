@@ -1,4 +1,4 @@
-# Run it by hand
+# Run manually
 
 Needs Foundry on your `PATH`. `anvil`, `watch` and `api` keep running, so give each its own
 terminal. The addresses are anvil's public test accounts.

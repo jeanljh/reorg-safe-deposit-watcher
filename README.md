@@ -49,7 +49,7 @@ The last command switches on seven planted bugs, one at a time, and checks each 
 
 - [Test strategy](docs/TEST_STRATEGY.md)
 - [Bug catalogue](docs/BUG_CATALOGUE.md)
-- [Run it by hand](docs/DEMO.md)
+- [Run manually](docs/DEMO.md)
 
 ## Limits
 
