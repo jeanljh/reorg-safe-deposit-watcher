@@ -1,5 +1,7 @@
 # Reorg-Safe Deposit Watcher
 
+[![CI](https://github.com/jeanljh/reorg-safe-deposit-watcher/actions/workflows/ci.yml/badge.svg)](https://github.com/jeanljh/reorg-safe-deposit-watcher/actions/workflows/ci.yml)
+
 A small exchange-style deposit watcher, and the tests that try to make it credit the wrong amount.
 
 **Tested against:** chain reorgs, process crashes, a flaky RPC node and hostile tokens.
