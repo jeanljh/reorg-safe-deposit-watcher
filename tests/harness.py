@@ -172,9 +172,10 @@ class World:
         confirmations: int = 3,
         url: str | None = None,
         token: Contract | None = None,
+        rpc_timeout: float = 5.0,
     ) -> Processor:
         return Processor(
-            RpcChain(url or self.chain.url),
+            RpcChain(url or self.chain.url, rpc_timeout),
             ledger,
             token=(token or self.token).address,
             addresses=self.addresses,
