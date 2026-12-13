@@ -3,8 +3,7 @@ pragma solidity 0.8.28;
 
 import {TestToken} from "./TestToken.sol";
 
-/// @notice Returns `false` instead of reverting when the balance is too low.
-/// The transaction succeeds on chain although nothing moved.
+/// @notice Returns false instead of reverting, so the transaction still succeeds.
 contract ReturnsFalseToken is TestToken {
     constructor() TestToken("Quiet Dollar", "QUSD") {}
 

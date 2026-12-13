@@ -1,4 +1,4 @@
-"""Kill the real watcher process mid-write, restart it, and count the money."""
+"""Kill the watcher mid-write, restart it, check the balances."""
 
 from __future__ import annotations
 

@@ -3,8 +3,7 @@ pragma solidity 0.8.28;
 
 import {TestToken} from "./TestToken.sol";
 
-/// @notice Keeps 1% of every transfer, so the recipient gets less than the sender asked to send.
-/// A watcher that trusts the requested amount over-credits.
+/// @notice Keeps 1% of every transfer.
 contract FeeOnTransferToken is TestToken {
     uint256 public constant FEE_BPS = 100;
 

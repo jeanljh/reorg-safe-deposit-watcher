@@ -1,5 +1,3 @@
-"""The happy path, on a real local chain."""
-
 from __future__ import annotations
 
 from tests.harness import World
@@ -10,7 +8,7 @@ def test_a_deposit_is_credited_once_it_is_deep_enough(world: World, ledger: Ledg
     processor = world.processor(ledger, confirmations=3)
 
     tx_hash = world.transfer("alice", 500)
-    world.chain.mine(2)  # the deposit block plus two more makes three confirmations
+    world.chain.mine(2)  # 3 confirmations
     processor.sync()
 
     assert ledger.balance("alice") == Balance(credited=500, pending=0)

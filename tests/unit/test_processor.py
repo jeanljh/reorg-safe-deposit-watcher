@@ -1,17 +1,16 @@
-"""Processor rules, against an in-memory chain."""
-
 from __future__ import annotations
 
 import pytest
 
 from tests.unit.fake_chain import ALICE, TOKEN, FakeChain, transfer
+from watcher.bugs import processor_class
 from watcher.chain import Transfer
 from watcher.ledger import Balance, Ledger, Status
 from watcher.processor import ChainUnavailable, Processor
 
 
 def make_processor(chain: FakeChain, ledger: Ledger, confirmations: int = 3) -> Processor:
-    return Processor(
+    return processor_class()(
         chain, ledger, token=TOKEN, addresses={"alice": ALICE}, confirmations=confirmations
     )
 
@@ -51,7 +50,7 @@ def test_one_confirmation_credits_as_soon_as_the_block_is_seen(ledger: Ledger) -
 )
 def test_transfers_that_are_not_deposits_are_ignored(ledger: Ledger, ignored: Transfer) -> None:
     chain = FakeChain()
-    # A real deposit in the same block proves the block was actually read.
+    # the real deposit proves the block was read
     chain.mine(transfer(5, "0x01"), ignored, empty=5)
 
     make_processor(chain, ledger).sync()
@@ -65,7 +64,7 @@ def test_a_lagging_node_is_not_mistaken_for_a_reorg(ledger: Ledger) -> None:
     processor = make_processor(chain, ledger)
     processor.sync()
 
-    chain.lag = 4  # e.g. a load balancer switched to a node that is behind
+    chain.lag = 4  # e.g. a load balancer switched to a slower node
     processor.sync()
 
     assert ledger.balance("alice") == Balance(credited=100, pending=0)
@@ -97,7 +96,7 @@ def test_a_chain_that_changes_mid_sync_is_not_stitched_together(ledger: Ledger) 
     processor.sync()
     chain.mine(transfer(100, "0xaa"), empty=2)
 
-    # The reorg lands after the processor has already checked its stored blocks.
+    # reorg hits after the stored blocks were checked
     original_block = chain.block
 
     def reorg_on_first_new_block(number: int):  # type: ignore[no-untyped-def]

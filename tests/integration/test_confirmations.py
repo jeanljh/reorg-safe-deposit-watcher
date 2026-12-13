@@ -1,5 +1,3 @@
-"""Nothing is credited before it is deep enough, and nothing is credited twice."""
-
 from __future__ import annotations
 
 from tests.harness import World
@@ -9,7 +7,7 @@ from watcher.ledger import Balance, Ledger
 def test_a_deposit_stays_pending_below_the_threshold(world: World, ledger: Ledger) -> None:
     processor = world.processor(ledger, confirmations=3)
     world.transfer("alice", 500)
-    world.chain.mine(1)  # two confirmations: one short
+    world.chain.mine(1)  # one short
 
     processor.sync()
     assert ledger.balance("alice") == Balance(credited=0, pending=500), "credited too early"

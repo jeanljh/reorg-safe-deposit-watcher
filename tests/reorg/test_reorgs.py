@@ -1,8 +1,4 @@
-"""Real reorgs on a local chain: blocks are replaced underneath the watcher.
-
-Each test first asserts that the reorg did what the scenario needs, so a change in
-the node's behaviour fails loudly instead of letting a test pass for no reason.
-"""
+"""Real reorgs on a local chain."""
 
 from __future__ import annotations
 
@@ -83,7 +79,7 @@ def test_a_re_mined_deposit_is_not_counted_twice_when_it_moves_within_its_block(
     processor.sync()
     index_before = log_index_of(world, tx_hash)
 
-    # Put another token event in front of the deposit inside its new block.
+    # put another log ahead of the deposit in its new block
     filler, _ = world.sign(
         world.token.functions.mint(world.bystander.address, 1), sender=world.bystander
     )

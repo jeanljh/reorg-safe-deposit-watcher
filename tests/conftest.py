@@ -11,7 +11,7 @@ from hypothesis import settings
 from tests.harness import ROOT, LocalChain, World, find_tool
 from watcher.ledger import Ledger
 
-# How hard the property-based tests look. Choose with HYPOTHESIS_PROFILE.
+# pick with HYPOTHESIS_PROFILE, see docs/TEST_STRATEGY.md
 settings.register_profile("default", max_examples=15)
 settings.register_profile("ci", max_examples=30, derandomize=True, print_blob=True)
 settings.register_profile("thorough", max_examples=300, print_blob=True)

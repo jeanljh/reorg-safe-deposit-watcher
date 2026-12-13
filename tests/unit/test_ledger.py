@@ -1,5 +1,3 @@
-"""Ledger guarantees that the processor relies on."""
-
 from __future__ import annotations
 
 from dataclasses import replace

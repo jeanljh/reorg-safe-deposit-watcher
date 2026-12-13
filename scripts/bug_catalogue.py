@@ -1,10 +1,6 @@
-"""Switch on each planted bug and check that the test meant to catch it fails.
+"""Switch on each planted bug and check that its test fails.
 
-    uv run python scripts/bug_catalogue.py            # every bug
-    uv run python scripts/bug_catalogue.py --bug NAME
-
-A bug counts as caught only if its test passes without it and, with it, fails on an
-assertion. An import error or a broken fixture does not count.
+uv run python scripts/bug_catalogue.py [--bug NAME]
 """
 
 from __future__ import annotations
@@ -52,7 +48,7 @@ CAUGHT_BY: dict[str, str] = {
 
 
 def run_test(node_id: str, bug: str | None) -> tuple[int, int, int]:
-    """Run one test. Returns `(tests, failures, errors)`."""
+    """Returns (tests, failures, errors)."""
     environment = {k: v for k, v in os.environ.items() if k != ENV_VAR}
     if bug:
         environment[ENV_VAR] = bug
@@ -73,13 +69,12 @@ def run_test(node_id: str, bug: str | None) -> tuple[int, int, int]:
 
 
 def verdict(bug: str) -> str:
-    """`"caught"`, or what went wrong."""
     node_id = CAUGHT_BY[bug]
     tests, failures, errors = run_test(node_id, bug=None)
     if tests != 1 or failures or errors:
         return "control failed: the test does not pass without the bug"
     tests, failures, errors = run_test(node_id, bug=bug)
-    if errors:
+    if errors:  # a broken fixture or import doesn't count as catching it
         return "errored instead of failing"
     return "caught" if failures else "SURVIVED"
 
@@ -96,7 +91,7 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     results = {bug: verdict(bug) for bug in ([args.bug] if args.bug else BUGS)}
     for bug, result in results.items():
-        print(f"{result:<10} {bug}: {BUGS[bug]}")
+        print(f"{result:<10} {bug}: {BUGS[bug].summary}")
     return 0 if all(result == "caught" for result in results.values()) else 1
 
 

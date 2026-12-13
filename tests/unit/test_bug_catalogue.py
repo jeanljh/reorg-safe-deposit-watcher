@@ -1,11 +1,10 @@
-"""The catalogue stays complete as bugs are added."""
-
 from __future__ import annotations
 
 import pytest
 
 from scripts.bug_catalogue import CAUGHT_BY, ROOT
-from watcher.bugs import BUGS, ENV_VAR, planted
+from watcher.bugs import BUGS, ENV_VAR, processor_class
+from watcher.processor import Processor
 
 
 def test_every_planted_bug_names_the_test_that_catches_it() -> None:
@@ -24,11 +23,11 @@ def test_every_planted_bug_is_documented() -> None:
 def test_no_bug_is_on_by_default(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv(ENV_VAR, raising=False)
 
-    assert not any(planted(bug) for bug in BUGS)
+    assert processor_class() is Processor
 
 
 def test_a_misspelled_bug_name_is_an_error(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv(ENV_VAR, "accept_any_tokn")
 
     with pytest.raises(ValueError, match="unknown bug"):
-        planted("accept_any_token")
+        processor_class()

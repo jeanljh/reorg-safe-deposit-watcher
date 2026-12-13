@@ -1,4 +1,4 @@
-"""SQLite ledger: the watcher's only durable state."""
+"""SQLite ledger, the watcher's only durable state."""
 
 from __future__ import annotations
 
@@ -13,10 +13,8 @@ from pathlib import Path
 class Status(StrEnum):
     PENDING = "pending"
     CREDITED = "credited"
-    ORPHANED = "orphaned"
-    """Removed by a reorg before it was credited."""
-    FLAGGED = "flagged"
-    """Credited, then removed by a reorg. A person decides what happens next."""
+    ORPHANED = "orphaned"  # reorged out before it was credited
+    FLAGGED = "flagged"  # reorged out after crediting, needs a human
 
 
 @dataclass(frozen=True)
@@ -45,7 +43,7 @@ CREATE TABLE IF NOT EXISTS deposits (
     tx_hash      TEXT    NOT NULL,
     position     INTEGER NOT NULL,
     user_id      TEXT    NOT NULL,
-    amount       TEXT    NOT NULL,  -- a uint256 does not fit an SQLite integer
+    amount       TEXT    NOT NULL,  -- uint256 doesn't fit in INTEGER
     block_number INTEGER NOT NULL,
     block_hash   TEXT    NOT NULL,
     status       TEXT    NOT NULL
@@ -57,9 +55,9 @@ CREATE TABLE IF NOT EXISTS deposits (
 
 class Ledger:
     def __init__(self, path: Path | str) -> None:
-        # Autocommit mode: transactions are opened explicitly in `transaction()`.
+        # isolation_level=None: we open transactions ourselves
         self._db = sqlite3.connect(path, isolation_level=None)
-        self._db.execute("PRAGMA journal_mode=WAL")  # the API reads while the watcher writes
+        self._db.execute("PRAGMA journal_mode=WAL")  # lets the API read while we write
         self._db.executescript(SCHEMA)
 
     def close(self) -> None:
@@ -74,8 +72,6 @@ class Ledger:
             self._db.execute("ROLLBACK")
             raise
         self._db.execute("COMMIT")
-
-    # --- blocks -----------------------------------------------------------
 
     def tip(self) -> tuple[int, str] | None:
         row = self._db.execute(
@@ -94,7 +90,6 @@ class Ledger:
         self._db.execute("DELETE FROM blocks WHERE number > ?", (number,))
 
     def rollback_above(self, number: int) -> None:
-        """Forget every block above `number` and demote the deposits that were in them."""
         self.forget_blocks_above(number)
         for before, after in (
             (Status.PENDING, Status.ORPHANED),
@@ -105,50 +100,30 @@ class Ledger:
                 (after, before, number),
             )
 
-    # --- deposits ---------------------------------------------------------
-
     def save_deposit(self, deposit: Deposit) -> None:
-        """Record a deposit seen on the chain. Safe to call again for the same one."""
+        """Safe to call again for the same deposit."""
         row = self._db.execute(
             "SELECT status, user_id, amount FROM deposits WHERE tx_hash = ? AND position = ?",
             (deposit.tx_hash, deposit.position),
         ).fetchone()
-
-        if row is None:
-            self._db.execute(
-                "INSERT INTO deposits VALUES (?, ?, ?, ?, ?, ?, ?)",
-                (
-                    deposit.tx_hash,
-                    deposit.position,
-                    deposit.user_id,
-                    str(deposit.amount),
-                    deposit.block_number,
-                    deposit.block_hash,
-                    Status.PENDING,
-                ),
-            )
-            return
-
-        status, user_id, amount = Status(row[0]), row[1], int(row[2])
-        if status is Status.CREDITED:
-            return
-        if status is Status.FLAGGED:
-            if (user_id, amount) != (deposit.user_id, deposit.amount):
-                return  # it came back different: keep it flagged
-            status = Status.CREDITED
-        else:
-            status = Status.PENDING
+        status = Status.PENDING
+        if row is not None:
+            if row[0] == Status.CREDITED:
+                return
+            if row[0] == Status.FLAGGED:
+                if (row[1], int(row[2])) != (deposit.user_id, deposit.amount):
+                    return  # came back different, leave it flagged
+                status = Status.CREDITED
         self._db.execute(
-            "UPDATE deposits SET user_id = ?, amount = ?, block_number = ?, block_hash = ?,"
-            " status = ? WHERE tx_hash = ? AND position = ?",
+            "INSERT OR REPLACE INTO deposits VALUES (?, ?, ?, ?, ?, ?, ?)",
             (
+                deposit.tx_hash,
+                deposit.position,
                 deposit.user_id,
                 str(deposit.amount),
                 deposit.block_number,
                 deposit.block_hash,
                 status,
-                deposit.tx_hash,
-                deposit.position,
             ),
         )
 
@@ -161,7 +136,7 @@ class Ledger:
     def balance(self, user_id: str) -> Balance:
         credited = pending = 0
         for deposit in self.deposits(user_id):
-            # A flagged deposit stays in the balance: reversing money is a human decision.
+            # Flagged money stays in the balance until someone reviews it.
             if deposit.status in (Status.CREDITED, Status.FLAGGED):
                 credited += deposit.amount
             elif deposit.status is Status.PENDING:

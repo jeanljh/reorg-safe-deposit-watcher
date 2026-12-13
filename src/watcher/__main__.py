@@ -1,4 +1,4 @@
-"""Command line entry point: `python -m watcher watch ...` and `python -m watcher api ...`."""
+"""Usage: python -m watcher {watch,api} [options]"""
 
 from __future__ import annotations
 
@@ -12,22 +12,22 @@ from pathlib import Path
 import uvicorn
 
 from watcher.api import create_app
+from watcher.bugs import processor_class
 from watcher.chain import RpcChain
 from watcher.ledger import Ledger
-from watcher.processor import Processor
 
 log = logging.getLogger("watcher")
 
 
 def load_addresses(path: Path) -> dict[str, str]:
-    """Read `{"user id": "0x deposit address", ...}`."""
+    # {"user id": "0x deposit address"}
     addresses: dict[str, str] = json.loads(path.read_text("utf-8"))
     return addresses
 
 
 def watch(args: argparse.Namespace) -> int:
     ledger = Ledger(args.db)
-    processor = Processor(
+    processor = processor_class()(
         RpcChain(args.rpc_url),
         ledger,
         token=args.token,
@@ -40,7 +40,7 @@ def watch(args: argparse.Namespace) -> int:
             try:
                 processor.sync()
             except Exception:
-                # Nothing partial was saved, so the next poll simply tries again.
+                # nothing half-saved, so the next poll just retries
                 log.warning("sync failed", exc_info=True)
                 if args.once:
                     return 1

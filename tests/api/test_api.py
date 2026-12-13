@@ -1,5 +1,3 @@
-"""The HTTP contract: chosen examples, then generated requests against the OpenAPI schema."""
-
 from __future__ import annotations
 
 from pathlib import Path
@@ -90,7 +88,7 @@ def test_generated_requests_get_responses_that_match_the_schema(
 
 @pytest.mark.parametrize("path", ["/balances/{user_id}", "/deposits/{user_id}"])
 def test_real_answers_match_the_schema(api_schema: Any, path: str) -> None:
-    # Generated user ids are nearly always unknown, so real answers need their own check.
+    # random ids are almost always unknown, so check real answers too
     case = api_schema[path]["GET"].Case(path_parameters={"user_id": "alice"})
 
     assert case.call_and_validate().status_code == 200

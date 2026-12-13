@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.28;
 
-/// @notice The smallest token the watcher can observe. Test code only: anyone can mint.
-/// @dev Allowances are left out on purpose: the watcher only ever sees `Transfer` events.
+/// @notice Bare token for tests. Anyone can mint, no allowances.
 contract TestToken {
     string public name;
     string public symbol;
@@ -28,7 +27,7 @@ contract TestToken {
         return true;
     }
 
-    /// @notice Several transfers in one transaction, so one hash carries several deposits.
+    /// @notice Several deposits under one transaction hash.
     function batchTransfer(address[] calldata to, uint256[] calldata amounts) external {
         require(to.length == amounts.length, "length mismatch");
         for (uint256 i = 0; i < to.length; i++) {

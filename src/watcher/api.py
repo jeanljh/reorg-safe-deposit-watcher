@@ -1,7 +1,4 @@
-"""Read-only HTTP API over the ledger.
-
-Amounts are strings: a uint256 does not survive a JSON number in most clients.
-"""
+"""Read-only HTTP API. Amounts are strings because uint256 doesn't fit a JSON number."""
 
 from __future__ import annotations
 
@@ -49,7 +46,7 @@ def create_app(database: Path, addresses: Mapping[str, str]) -> FastAPI:
 
     @contextmanager
     def ledger() -> Iterator[Ledger]:
-        # One connection per request: SQLite connections stay on their own thread.
+        # SQLite connections can't cross threads, so open one per request.
         opened = Ledger(database)
         try:
             yield opened

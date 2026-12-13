@@ -1,11 +1,6 @@
-"""Random deposits, look-alike tokens, mining, reorgs and restarts. The ledger must always match.
+"""Random deposits, reorgs and restarts. The ledger must always match the chain.
 
-Hypothesis invents the sequences and, when one fails, shrinks it to the shortest
-sequence that still fails. The oracle is the chain itself, queried directly, so it
-shares no code with the watcher.
-
-Reorgs here are shallower than the confirmation depth, which is the range the
-watcher promises to handle without help. Deeper ones are covered in `tests/reorg`.
+Reorgs stay below the confirmation depth; deeper ones are in tests/reorg.
 """
 
 from __future__ import annotations
@@ -36,24 +31,20 @@ amounts = st.integers(min_value=1, max_value=10**24)
 
 
 class Stage:
-    """One chain for the whole test, rewound to the same point before each sequence.
-
-    Starting a node and deploying tokens for every sequence would take far longer
-    than running the sequence, especially while a failure is being shrunk.
-    """
+    """One chain, rewound before each sequence. Much faster than a new node every time."""
 
     def __init__(self, chain: LocalChain) -> None:
         self.world = World(chain)
         self.look_alike = self.world.deploy("TestToken", "Test Dollar", "TUSD")
         self.world.fund(self.look_alike)
-        self.floor = chain.head  # never reorg away the tokens themselves
+        self.floor = chain.head  # never reorg away the tokens
         self._snapshot = chain.rpc("evm_snapshot")
 
     def rewind(self) -> None:
         chain = self.world.chain
         assert chain.rpc("evm_revert", self._snapshot), "could not rewind the chain"
         assert chain.head == self.floor, "rewinding left blocks behind"
-        self._snapshot = chain.rpc("evm_snapshot")  # a snapshot can be used only once
+        self._snapshot = chain.rpc("evm_snapshot")  # snapshots are single-use
 
 
 @dataclass(frozen=True)
@@ -82,8 +73,6 @@ class DepositMachine(RuleBasedStateMachine):
         self.ledger.close()
         self.directory.cleanup()
 
-    # --- what can happen ----------------------------------------------------
-
     @rule(user=users, amount=amounts)
     def deposit(self, user: str, amount: int) -> None:
         self._send(self.world.transfer_call(user, amount))
@@ -104,8 +93,7 @@ class DepositMachine(RuleBasedStateMachine):
     @precondition(lambda self: self.chain.head > self.stage.floor)
     @rule(data=st.data(), sync_first=st.booleans(), sync_after=st.booleans())
     def reorg(self, data: st.DataObject, sync_first: bool, sync_after: bool) -> None:
-        # Syncing on both sides lines up "the watcher saw it, it vanished, the watcher
-        # looked again" far more often than independent random steps would.
+        # Random steps rarely line up "seen, removed, checked again", so sync around the reorg.
         if sync_first:
             self.sync_and_reconcile()
         deepest = min(CONFIRMATIONS - 1, self.chain.head - self.stage.floor)
@@ -114,7 +102,7 @@ class DepositMachine(RuleBasedStateMachine):
         survivors = [s for s in self.sent if s.block < first_replaced]
         replaced = [s for s in self.sent if s.block >= first_replaced]
 
-        # Some replaced deposits are mined again (in nonce order), the rest vanish.
+        # some get mined again (in nonce order), the rest vanish
         kept = replaced[: data.draw(st.integers(0, len(replaced)), label="kept")]
         offset = data.draw(st.integers(0, depth - 1), label="offset")
         self.chain.reorg(depth, include=[(s.raw, offset) for s in kept])
@@ -138,8 +126,6 @@ class DepositMachine(RuleBasedStateMachine):
             assert balance.credited + balance.pending == self.on_chain(user, self.chain.head), (
                 f"{user}: credited plus pending"
             )
-
-    # --- what must always hold, even between syncs ---------------------------
 
     @invariant()
     def never_credits_more_than_the_chain_holds(self) -> None:
@@ -165,9 +151,9 @@ class DepositMachine(RuleBasedStateMachine):
 def test_the_ledger_always_matches_the_chain(chain: LocalChain) -> None:
     stage = Stage(chain)
     run_state_machine_as_test(
-        lambda: DepositMachine(stage),  # type: ignore[arg-type]  # a factory is accepted
+        lambda: DepositMachine(stage),  # type: ignore[arg-type]
         settings=settings(
-            # Sequences are cheap on a rewound chain, so try several times the profile's count.
+            # sequences are cheap here, so run more than the profile asks
             max_examples=settings().max_examples * 4,
             stateful_step_count=30,
             deadline=None,

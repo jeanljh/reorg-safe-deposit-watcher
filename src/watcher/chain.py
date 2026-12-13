@@ -6,7 +6,6 @@ from collections import Counter
 from dataclasses import dataclass
 from typing import Protocol
 
-from eth_typing import HexStr
 from eth_utils.address import to_checksum_address
 from eth_utils.crypto import keccak
 from web3 import Web3
@@ -29,24 +28,16 @@ class Transfer:
     recipient: str
     amount: int
     tx_hash: str
-    position: int
-    """Index among the logs of its own transaction. Survives a re-mine."""
-    log_index: int
-    """Index among all logs of the block. Changes when the block around it changes."""
+    position: int  # index within its transaction, survives a re-mine
+    log_index: int  # index within the block, can change on a re-mine
 
 
 class Chain(Protocol):
-    """What the processor needs from a node. Tests substitute an in-memory fake."""
-
     def head(self) -> int: ...
 
     def block(self, number: int) -> Block | None: ...
 
     def transfers(self, block: Block) -> list[Transfer]: ...
-
-    def requested_amount(self, tx_hash: str) -> int:
-        """What a `transfer` call asked to send. Only a planted bug relies on it."""
-        ...
 
 
 def _hex(value: bytes) -> str:
@@ -54,27 +45,16 @@ def _hex(value: bytes) -> str:
 
 
 class RpcChain:
-    """`Chain` backed by a real node.
-
-    web3's built-in retries are off, so every RPC failure reaches the watcher,
-    which retries on its next poll without having saved anything partial.
-    """
-
     def __init__(self, url: str, timeout: float = 5.0) -> None:
         provider = Web3.HTTPProvider(
             url,
             request_kwargs={"timeout": timeout},
-            exception_retry_configuration=None,
+            exception_retry_configuration=None,  # a failed call should fail the whole poll
         )
         self.w3 = Web3(provider)
 
     def head(self) -> int:
         return int(self.w3.eth.block_number)
-
-    def requested_amount(self, tx_hash: str) -> int:
-        # `transfer(address,uint256)`: 4-byte selector, then the address, then the amount.
-        data = bytes(self.w3.eth.get_transaction(HexStr(tx_hash))["input"])
-        return int.from_bytes(data[36:68], "big")
 
     def block(self, number: int) -> Block | None:
         try:
@@ -84,7 +64,7 @@ class RpcChain:
         return Block(int(raw["number"]), _hex(raw["hash"]), _hex(raw["parentHash"]))
 
     def transfers(self, block: Block) -> list[Transfer]:
-        # Ask by hash, not number, so the answer cannot come from a replacement block.
+        # Query by hash so a replacement block can't answer.
         query: FilterParams = {"blockHash": block.hash}  # type: ignore[typeddict-item]
         logs = sorted(self.w3.eth.get_logs(query), key=lambda log: log["logIndex"])
 
@@ -96,7 +76,7 @@ class RpcChain:
             seen[tx_hash] += 1
 
             topics = [_hex(topic) for topic in log["topics"]]
-            # An NFT transfer has the same signature but a fourth topic and no data.
+            # NFT transfers share the signature but have four topics.
             if len(topics) != 3 or topics[0] != TRANSFER_TOPIC or len(log["data"]) != 32:
                 continue
             transfers.append(

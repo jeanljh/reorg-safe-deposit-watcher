@@ -1,8 +1,4 @@
-"""A JSON-RPC proxy that misbehaves on request.
-
-The watcher talks to it over real HTTP, so timeouts, dropped connections and
-status codes go through the same client code as in production.
-"""
+"""JSON-RPC proxy that fails on demand, over real HTTP."""
 
 from __future__ import annotations
 
@@ -16,17 +12,17 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any
 
 KINDS = (
-    "http_429",  # rate limited
-    "http_500",  # node error
-    "rpc_error",  # HTTP 200 carrying a JSON-RPC error
-    "disconnect",  # connection dropped without a response
-    "timeout",  # no answer before the client gives up
-    "garbage",  # HTTP 200 that is not JSON
-    "stale_head",  # eth_blockNumber answers from the past
-    "null_block",  # eth_getBlockByNumber says the block does not exist
+    "http_429",
+    "http_500",
+    "rpc_error",  # JSON-RPC error inside a 200
+    "disconnect",
+    "timeout",
+    "garbage",  # not JSON
+    "stale_head",  # old block number
+    "null_block",  # block not found
 )
 
-# Bypass any system proxy: the upstream node is always on this machine.
+# the node is local, so skip any system proxy
 _upstream = urllib.request.build_opener(urllib.request.ProxyHandler({}))
 
 
@@ -42,8 +38,7 @@ class FaultProxy:
         self.upstream_url = upstream_url
         self.delay = delay
         self.stale_by = stale_by
-        self.triggered: list[tuple[str, str]] = []
-        """Every fault that actually fired, as `(kind, method)`."""
+        self.triggered: list[tuple[str, str]] = []  # (kind, method) of faults that fired
         self._faults: list[Fault] = []
         self._lock = threading.Lock()
         self._server = ThreadingHTTPServer(("127.0.0.1", 0), _handler_for(self))
@@ -53,7 +48,7 @@ class FaultProxy:
         self.url = f"http://127.0.0.1:{self._server.server_address[1]}"
 
     def inject(self, kind: str, method: str | None = None, times: int | None = 1) -> None:
-        """Fail the next `times` calls to `method`. `None` means any method, or forever."""
+        """Fail the next `times` calls. None means any method, or no limit."""
         if kind not in KINDS:
             raise ValueError(f"unknown fault {kind!r}")
         with self._lock:
@@ -130,6 +125,6 @@ def _handler_for(proxy: FaultProxy) -> type[BaseHTTPRequestHandler]:
             self.connection.shutdown(socket.SHUT_RDWR)
 
         def log_message(self, format: str, *args: Any) -> None:
-            pass  # keep test output clean
+            pass
 
     return Handler

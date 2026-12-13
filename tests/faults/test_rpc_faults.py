@@ -1,5 +1,3 @@
-"""The node misbehaves. Whatever happens meanwhile, the books must end up right."""
-
 from __future__ import annotations
 
 import json
@@ -27,15 +25,15 @@ def proxy(world: World) -> Iterator[FaultProxy]:
 
 
 def proxied_processor(world: World, ledger: Ledger, proxy: FaultProxy) -> Processor:
-    """A processor that has already synced, so the next calls concern new blocks only."""
-    # The timeout leaves a slow CI machine room to answer the calls that are not faulted.
+    """Already synced, so faults only hit new blocks."""
+    # 1s gives a slow CI runner room for the calls that aren't faulted
     processor = world.processor(ledger, url=proxy.url, rpc_timeout=1.0)
     processor.sync()
     return processor
 
 
 def poll(processor: Processor) -> None:
-    """One poll the way the watch loop does it: a failure is survived, not raised."""
+    """Like the watch loop, survive a failed poll."""
     with suppress(Exception):
         processor.sync()
 
