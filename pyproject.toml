@@ -33,6 +33,11 @@ packages = ["src/watcher"]
 testpaths = ["tests"]
 pythonpath = ["."]
 addopts = "-ra --strict-markers --strict-config -p no:pytest_ethereum"
+filterwarnings = [
+    # Raised inside dependencies, not by this project.
+    "ignore:websockets.legacy is deprecated:DeprecationWarning",
+    "ignore:Using `httpx` with `starlette.testclient`:Warning",
+]
 
 [tool.coverage.run]
 branch = true

@@ -1,4 +1,4 @@
-"""Command line entry point: `python -m watcher watch ...`."""
+"""Command line entry point: `python -m watcher watch ...` and `python -m watcher api ...`."""
 
 from __future__ import annotations
 
@@ -9,6 +9,9 @@ import time
 from collections.abc import Sequence
 from pathlib import Path
 
+import uvicorn
+
+from watcher.api import create_app
 from watcher.chain import RpcChain
 from watcher.ledger import Ledger
 from watcher.processor import Processor
@@ -51,6 +54,11 @@ def watch(args: argparse.Namespace) -> int:
         ledger.close()
 
 
+def serve(args: argparse.Namespace) -> int:
+    uvicorn.run(create_app(args.db, load_addresses(args.users)), host=args.host, port=args.port)
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="watcher", description=__doc__)
     commands = parser.add_subparsers(required=True)
@@ -65,6 +73,13 @@ def build_parser() -> argparse.ArgumentParser:
     watch_cmd.add_argument("--poll-interval", type=float, default=2.0)
     watch_cmd.add_argument("--once", action="store_true", help="sync once and exit")
     watch_cmd.set_defaults(run=watch)
+
+    api_cmd = commands.add_parser("api", help="serve balances over HTTP")
+    api_cmd.add_argument("--users", required=True, type=Path, help="JSON: user id to address")
+    api_cmd.add_argument("--db", required=True, type=Path)
+    api_cmd.add_argument("--host", default="127.0.0.1")
+    api_cmd.add_argument("--port", type=int, default=8000)
+    api_cmd.set_defaults(run=serve)
     return parser
 
 

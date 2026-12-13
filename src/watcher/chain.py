@@ -6,7 +6,8 @@ from collections import Counter
 from dataclasses import dataclass
 from typing import Protocol
 
-from eth_utils import keccak, to_checksum_address
+from eth_utils.address import to_checksum_address
+from eth_utils.crypto import keccak
 from web3 import Web3
 from web3.exceptions import BlockNotFound
 from web3.types import FilterParams

@@ -99,6 +99,7 @@ def test_a_chain_that_changes_mid_sync_is_not_stitched_together(ledger: Ledger) 
 
     # The reorg lands after the processor has already checked its stored blocks.
     original_block = chain.block
+
     def reorg_on_first_new_block(number: int):  # type: ignore[no-untyped-def]
         if number == 4:
             chain.block = original_block  # type: ignore[method-assign]

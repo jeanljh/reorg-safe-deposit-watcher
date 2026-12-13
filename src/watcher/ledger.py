@@ -59,6 +59,7 @@ class Ledger:
     def __init__(self, path: Path | str) -> None:
         # Autocommit mode: transactions are opened explicitly in `transaction()`.
         self._db = sqlite3.connect(path, isolation_level=None)
+        self._db.execute("PRAGMA journal_mode=WAL")  # the API reads while the watcher writes
         self._db.executescript(SCHEMA)
 
     def close(self) -> None:
@@ -170,6 +171,4 @@ class Ledger:
             " FROM deposits WHERE user_id = ? ORDER BY block_number, tx_hash, position",
             (user_id,),
         ).fetchall()
-        return [
-            Deposit(r[0], r[1], r[2], int(r[3]), r[4], r[5], Status(r[6])) for r in rows
-        ]
+        return [Deposit(r[0], r[1], r[2], int(r[3]), r[4], r[5], Status(r[6])) for r in rows]

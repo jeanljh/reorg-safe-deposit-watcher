@@ -12,5 +12,5 @@ reports/
 out/
 cache/
 *.db
-*.db-journal
+*.db-*
 .env

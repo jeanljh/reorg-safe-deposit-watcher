@@ -10,11 +10,11 @@ import subprocess
 import time
 from collections.abc import Sequence
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 from eth_account import Account
 from eth_typing import HexStr
-from eth_utils import keccak
+from eth_utils.crypto import keccak
 from web3 import Web3
 from web3.contract import Contract
 from web3.exceptions import TransactionNotFound
@@ -127,10 +127,13 @@ class World:
         factory = self.w3.eth.contract(abi=artifact["abi"], bytecode=artifact["bytecode"]["object"])
         tx_hash = factory.constructor(*args).transact({"from": self.owner})
         receipt = self.w3.eth.wait_for_transaction_receipt(tx_hash)
-        return self.w3.eth.contract(address=receipt["contractAddress"], abi=artifact["abi"])
+        deployed = self.w3.eth.contract(address=receipt["contractAddress"], abi=artifact["abi"])
+        return cast(Contract, deployed)
 
     def fund(self, token: Contract, amount: int = 10**30) -> None:
-        tx_hash = token.functions.mint(self.depositor.address, amount).transact({"from": self.owner})
+        tx_hash = token.functions.mint(self.depositor.address, amount).transact(
+            {"from": self.owner}
+        )
         self.w3.eth.wait_for_transaction_receipt(tx_hash)
 
     def sign(self, call: Any, sender: Any = None) -> tuple[str, str]:

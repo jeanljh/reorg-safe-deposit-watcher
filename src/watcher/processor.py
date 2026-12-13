@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 
-from eth_utils import to_checksum_address
+from eth_utils.address import to_checksum_address
 
 from watcher.chain import Block, Chain
 from watcher.crashpoints import crash_point
@@ -32,7 +32,9 @@ class Processor:
         self.chain = chain
         self.ledger = ledger
         self.token = to_checksum_address(token)
-        self.users = {to_checksum_address(address): user for user, address in addresses.items()}
+        self.users: dict[str, str] = {
+            to_checksum_address(address): user for user, address in addresses.items()
+        }
         self.confirmations = confirmations
         self.start_block = start_block
 
