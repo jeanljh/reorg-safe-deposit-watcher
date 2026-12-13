@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import sqlite3
 from dataclasses import replace
 from pathlib import Path
 
@@ -55,6 +56,21 @@ def test_a_failed_transaction_saves_nothing(tmp_path: Path) -> None:
     assert ledger.tip() is None
     assert ledger.deposits("alice") == []
     ledger.close()
+
+
+def test_a_failed_commit_does_not_wedge_the_ledger(ledger: Ledger) -> None:
+    # a deferred foreign key is only checked at COMMIT, which then fails
+    ledger._db.executescript(
+        "PRAGMA foreign_keys = ON;"
+        "CREATE TABLE parent (id INTEGER PRIMARY KEY);"
+        "CREATE TABLE child (id INTEGER REFERENCES parent DEFERRABLE INITIALLY DEFERRED);"
+    )
+    with pytest.raises(sqlite3.IntegrityError), ledger.transaction():
+        ledger._db.execute("INSERT INTO child VALUES (1)")
+
+    with ledger.transaction():
+        ledger.record_block(1, "0xb1")
+    assert ledger.tip() == (1, "0xb1")
 
 
 def test_state_survives_reopening_the_database(tmp_path: Path) -> None:

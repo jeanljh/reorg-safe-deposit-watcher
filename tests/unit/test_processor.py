@@ -1,8 +1,11 @@
 from __future__ import annotations
 
-import pytest
+from typing import Any
 
-from tests.unit.fake_chain import ALICE, TOKEN, FakeChain, transfer
+import pytest
+from eth_utils.address import to_checksum_address
+
+from tests.unit.fake_chain import ALICE, BOB, TOKEN, FakeChain, transfer
 from watcher.bugs import processor_class
 from watcher.chain import Transfer
 from watcher.ledger import Balance, Ledger, Status
@@ -129,6 +132,46 @@ def test_a_node_with_a_hole_in_its_history_changes_nothing(ledger: Ledger) -> No
     assert (ledger.tip(), ledger.deposits("alice")) == before
 
 
-def test_confirmations_below_one_are_rejected(ledger: Ledger) -> None:
-    with pytest.raises(ValueError, match="at least 1"):
-        make_processor(FakeChain(), ledger, confirmations=0)
+@pytest.mark.parametrize("sender", [ALICE, BOB], ids=["to-itself", "from-another"])
+def test_moves_between_deposit_addresses_are_not_deposits(ledger: Ledger, sender: str) -> None:
+    chain = FakeChain()
+    chain.mine(transfer(100, "0x01"), transfer(100, "0x02", sender=sender), empty=5)
+    addresses = {"alice": ALICE, "bob": BOB}
+    processor = processor_class()(chain, ledger, token=TOKEN, addresses=addresses, confirmations=3)
+
+    processor.sync()
+
+    assert [d.tx_hash for d in ledger.deposits("alice")] == ["0x01"]
+
+
+@pytest.mark.parametrize(
+    ("change", "message"),
+    [
+        pytest.param({"confirmations": 0}, "at least 1", id="no-confirmations"),
+        pytest.param({"start_block": -1}, "negative", id="negative-start"),
+        pytest.param(
+            {"addresses": {"alice": ALICE, "bob": ALICE.lower()}},
+            "share",
+            id="shared-address",
+        ),
+        pytest.param(
+            {"addresses": {"alice": ALICE.replace("A1", "a1", 1)}}, "typo", id="bad-checksum"
+        ),
+        pytest.param({"token": "0x1234"}, "Unknown format", id="short-token"),
+    ],
+)
+def test_bad_settings_are_rejected(ledger: Ledger, change: dict[str, Any], message: str) -> None:
+    settings: dict[str, Any] = {"token": TOKEN, "addresses": {"alice": ALICE}, "confirmations": 3}
+
+    with pytest.raises(ValueError, match=message):
+        processor_class()(FakeChain(), ledger, **(settings | change))
+
+
+def test_a_ledger_belongs_to_one_token(ledger: Ledger) -> None:
+    make_processor(FakeChain(), ledger)
+    other = to_checksum_address("0x" + "22" * 20)
+
+    with pytest.raises(ValueError, match="holds deposits of token"):
+        processor_class()(
+            FakeChain(), ledger, token=other, addresses={"alice": ALICE}, confirmations=3
+        )

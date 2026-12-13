@@ -9,18 +9,21 @@ from watcher.chain import Block, Transfer
 # checksummed, like RpcChain returns them
 TOKEN = to_checksum_address("0x" + "11" * 20)
 ALICE = to_checksum_address("0x" + "a1" * 20)
+BOB = to_checksum_address("0x" + "b0" * 20)
+OUTSIDER = to_checksum_address("0x" + "c3" * 20)
 
 
 def transfer(
     amount: int,
     tx: str = "0x01",
     *,
+    sender: str = OUTSIDER,
     to: str = ALICE,
     token: str = TOKEN,
     position: int = 0,
     log_index: int = 0,
 ) -> Transfer:
-    return Transfer(token, to, amount, tx, position, log_index)
+    return Transfer(token, sender, to, amount, tx, position, log_index)
 
 
 class FakeChain:

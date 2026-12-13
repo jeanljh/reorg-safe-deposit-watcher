@@ -15,6 +15,15 @@ class ChainUnavailable(Exception):
     """The node contradicted itself. Nothing was changed, so try again later."""
 
 
+def parse_address(value: str) -> str:
+    address: str = to_checksum_address(value)
+    digits = value.removeprefix("0x")
+    # eth_utils "repairs" a bad checksum, but in mixed case it usually means a typo.
+    if digits not in (digits.lower(), digits.upper()) and digits != address[2:]:
+        raise ValueError(f"bad address checksum, check for a typo: {value}")
+    return address
+
+
 class Processor:
     def __init__(
         self,
@@ -29,14 +38,19 @@ class Processor:
         """`addresses` maps user id to deposit address."""
         if confirmations < 1:
             raise ValueError("confirmations must be at least 1")
+        if start_block < 0:
+            raise ValueError("start_block can't be negative")
         self.chain = chain
         self.ledger = ledger
-        self.token = to_checksum_address(token)
+        self.token = parse_address(token)
         self.users: dict[str, str] = {
-            to_checksum_address(address): user for user, address in addresses.items()
+            parse_address(address): user for user, address in addresses.items()
         }
+        if len(self.users) != len(addresses):
+            raise ValueError("two users share a deposit address")
         self.confirmations = confirmations
         self.start_block = start_block
+        ledger.bind_token(self.token)
 
     def sync(self) -> None:
         head = self.chain.head()
@@ -88,6 +102,9 @@ class Processor:
     def _user_for(self, transfer: Transfer) -> str | None:
         # Zero-value transfers are free to send and used for address poisoning.
         if transfer.token != self.token or transfer.amount == 0:
+            return None
+        # Moving funds between our own deposit addresses brings in no new money.
+        if transfer.sender in self.users:
             return None
         return self.users.get(transfer.recipient)
 

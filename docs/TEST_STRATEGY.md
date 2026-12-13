@@ -14,6 +14,9 @@
 | Less arrives than was sent | integration |
 | Transaction succeeds, nothing moves | integration |
 | Zero-value spam | integration, unit |
+| Funds moved between deposit addresses | integration, unit |
+| Shared or mistyped deposit address | unit |
+| Ledger reused with another token | unit |
 | Crash mid-write | crash |
 | RPC errors and timeouts | faults |
 | Node behind the others | faults, unit |

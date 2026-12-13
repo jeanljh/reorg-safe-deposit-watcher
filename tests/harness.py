@@ -109,11 +109,12 @@ class World:
         # keys come from labels, so none are stored in the repo
         self.depositor = Account.from_key(keccak(text="depositor"))
         self.bystander = Account.from_key(keccak(text="bystander"))  # for non-deposit txs
-        for account in (self.depositor, self.bystander):
-            chain.rpc("anvil_setBalance", account.address, hex(10**20))
-        self.addresses = {
-            user: Account.from_key(keccak(text=f"deposit:{user}")).address for user in USERS
+        self.deposit_accounts = {
+            user: Account.from_key(keccak(text=f"deposit:{user}")) for user in USERS
         }
+        self.addresses = {user: a.address for user, a in self.deposit_accounts.items()}
+        for account in (self.depositor, self.bystander, *self.deposit_accounts.values()):
+            chain.rpc("anvil_setBalance", account.address, hex(10**20))
         self.token = self.deploy("TestToken", "Test Dollar", "TUSD")
         self.fund(self.token)
 
@@ -147,8 +148,8 @@ class World:
         signed = sender.sign_transaction(tx)
         return "0x" + signed.raw_transaction.hex(), "0x" + signed.hash.hex()
 
-    def send(self, call: Any) -> str:
-        raw, tx_hash = self.sign(call)
+    def send(self, call: Any, sender: Any = None) -> str:
+        raw, tx_hash = self.sign(call, sender)
         self.w3.eth.send_raw_transaction(raw)  # type: ignore[arg-type]
         receipt = self.w3.eth.wait_for_transaction_receipt(tx_hash)  # type: ignore[arg-type]
         assert receipt["status"] == 1, "test transaction reverted"

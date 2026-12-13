@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import json
 import logging
+import os
 import time
 from collections.abc import Sequence
 from pathlib import Path
@@ -12,7 +13,7 @@ from pathlib import Path
 import uvicorn
 
 from watcher.api import create_app
-from watcher.bugs import processor_class
+from watcher.bugs import ENV_VAR, processor_class
 from watcher.chain import RpcChain
 from watcher.ledger import Ledger
 
@@ -26,15 +27,25 @@ def load_addresses(path: Path) -> dict[str, str]:
 
 
 def watch(args: argparse.Namespace) -> int:
+    if args.poll_interval < 0:
+        log.error("--poll-interval can't be negative")
+        return 2
     ledger = Ledger(args.db)
-    processor = processor_class()(
-        RpcChain(args.rpc_url),
-        ledger,
-        token=args.token,
-        addresses=load_addresses(args.users),
-        confirmations=args.confirmations,
-        start_block=args.start_block,
-    )
+    try:
+        processor = processor_class()(
+            RpcChain(args.rpc_url),
+            ledger,
+            token=args.token,
+            addresses=load_addresses(args.users),
+            confirmations=args.confirmations,
+            start_block=args.start_block,
+        )
+    except ValueError as error:  # bad settings: one line is enough
+        log.error("%s", error)
+        ledger.close()
+        return 2
+    if bug := os.environ.get(ENV_VAR):
+        log.warning("running with a planted bug: %s", bug)
     try:
         while True:
             try:
@@ -55,6 +66,10 @@ def watch(args: argparse.Namespace) -> int:
 
 
 def serve(args: argparse.Namespace) -> int:
+    # A mistyped path would otherwise create an empty ledger and report zero balances.
+    if not args.db.is_file():
+        log.error("no ledger at %s, start `watch` first", args.db)
+        return 1
     uvicorn.run(create_app(args.db, load_addresses(args.users)), host=args.host, port=args.port)
     return 0
 

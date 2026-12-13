@@ -25,8 +25,8 @@ or `flagged` for review if it was already credited.
 
 | Folder | Tests | Covers |
 |---|---|---|
-| `unit` | 22 | thresholds, lagging node, ledger atomicity |
-| `integration` | 8 | confirmations, hostile tokens |
+| `unit` | 36 | thresholds, lagging node, ledger atomicity, bad settings |
+| `integration` | 9 | confirmations, hostile tokens, internal moves |
 | `reorg` | 5 | blocks replaced on a real chain |
 | `crash` | 3 | process killed mid-write |
 | `faults` | 23 | timeouts, errors, rate limits, bad data |

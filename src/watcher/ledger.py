@@ -50,6 +50,10 @@ CREATE TABLE IF NOT EXISTS deposits (
                  CHECK (status IN ('pending', 'credited', 'orphaned', 'flagged')),
     PRIMARY KEY (tx_hash, position)
 );
+CREATE TABLE IF NOT EXISTS meta (
+    key   TEXT PRIMARY KEY,
+    value TEXT NOT NULL
+);
 """
 
 
@@ -68,10 +72,17 @@ class Ledger:
         self._db.execute("BEGIN IMMEDIATE")
         try:
             yield
-        except BaseException:
-            self._db.execute("ROLLBACK")
-            raise
-        self._db.execute("COMMIT")
+            self._db.execute("COMMIT")
+        finally:
+            if self._db.in_transaction:  # the body or the commit failed
+                self._db.execute("ROLLBACK")
+
+    def bind_token(self, token: str) -> None:
+        # One ledger, one token. Otherwise balances would add up two currencies.
+        self._db.execute("INSERT OR IGNORE INTO meta VALUES ('token', ?)", (token,))
+        (bound,) = self._db.execute("SELECT value FROM meta WHERE key = 'token'").fetchone()
+        if bound != token:
+            raise ValueError(f"this ledger holds deposits of token {bound}, not {token}")
 
     def tip(self) -> tuple[int, str] | None:
         row = self._db.execute(

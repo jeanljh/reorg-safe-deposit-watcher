@@ -13,6 +13,8 @@ Realistic mistakes, off by default. Switch one on with `WATCHER_BUG=<name>`. The
 | `advance_before_saving` | Marks a block done before saving it | crash |
 | `skip_block_on_rpc_error` | Treats a failed log query as empty | faults |
 
+A bug counts as caught only if its test fails on the expected assertion, not on a crash.
+
 ```bash
 uv run python scripts/bug_catalogue.py
 uv run python scripts/bug_catalogue.py --bug accept_any_token

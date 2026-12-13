@@ -9,9 +9,11 @@ from watcher.processor import Processor
 
 def test_every_planted_bug_names_the_test_that_catches_it() -> None:
     assert CAUGHT_BY.keys() == BUGS.keys()
-    for node_id in CAUGHT_BY.values():
+    for node_id, assertion in CAUGHT_BY.values():
         path, name = node_id.split("::")
-        assert f"def {name.split('[')[0]}(" in (ROOT / path).read_text("utf-8"), node_id
+        source = (ROOT / path).read_text("utf-8")
+        assert f"def {name.split('[')[0]}(" in source, node_id
+        assert f'"{assertion}"' in source, assertion
 
 
 def test_every_planted_bug_is_documented() -> None:

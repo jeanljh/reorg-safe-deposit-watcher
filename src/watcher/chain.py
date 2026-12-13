@@ -25,10 +25,11 @@ class Block:
 @dataclass(frozen=True)
 class Transfer:
     token: str
+    sender: str
     recipient: str
     amount: int
     tx_hash: str
-    position: int  # index within its transaction, survives a re-mine
+    position: int  # which of the token's transfers in its transaction, survives a re-mine
     log_index: int  # index within the block, can change on a re-mine
 
 
@@ -68,20 +69,22 @@ class RpcChain:
         query: FilterParams = {"blockHash": block.hash}  # type: ignore[typeddict-item]
         logs = sorted(self.w3.eth.get_logs(query), key=lambda log: log["logIndex"])
 
-        seen: Counter[str] = Counter()
+        seen: Counter[tuple[str, str]] = Counter()
         transfers: list[Transfer] = []
         for log in logs:
-            tx_hash = _hex(log["transactionHash"])
-            position = seen[tx_hash]
-            seen[tx_hash] += 1
-
             topics = [_hex(topic) for topic in log["topics"]]
             # NFT transfers share the signature but have four topics.
             if len(topics) != 3 or topics[0] != TRANSFER_TOPIC or len(log["data"]) != 32:
                 continue
+            tx_hash = _hex(log["transactionHash"])
+            token = to_checksum_address(log["address"])
+            # Count this token's transfers only, so other logs can't shift the position.
+            position = seen[tx_hash, token]
+            seen[tx_hash, token] += 1
             transfers.append(
                 Transfer(
-                    token=to_checksum_address(log["address"]),
+                    token=token,
+                    sender=to_checksum_address("0x" + topics[1][-40:]),
                     recipient=to_checksum_address("0x" + topics[2][-40:]),
                     amount=int.from_bytes(bytes(log["data"]), "big"),
                     tx_hash=tx_hash,
