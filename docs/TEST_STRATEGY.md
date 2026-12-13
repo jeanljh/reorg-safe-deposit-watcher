@@ -52,7 +52,13 @@ silently.
 | `ci` | Pushes and pull requests | 30 examples, same sequence every run, so a red build is reproducible |
 | `thorough` | Weekly schedule | 300 examples, random, to find what the others miss |
 
+The stateful test runs four times these counts. It reuses one chain, rewound before each sequence,
+because starting a node for every sequence cost more than running it.
+
 A failing sequence is shrunk by Hypothesis to the shortest one that still fails.
+
+Random steps do not reliably build every dangerous order of events. So the stateful test is a net
+for combinations nobody thought to write down, and each known risk also has a scripted test.
 
 ## Exit criteria
 

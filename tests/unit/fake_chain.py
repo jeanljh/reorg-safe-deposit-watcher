@@ -55,7 +55,9 @@ class FakeChain:
         return self._blocks[number][0]
 
     def requested_amount(self, tx_hash: str) -> int:
-        raise NotImplementedError("the fake has no call data")
+        # The fake models no fees, so every transfer asked for exactly what arrived.
+        sent = (t for _, contents in self._blocks for t in contents if t.tx_hash == tx_hash)
+        return next(sent).amount
 
     def transfers(self, block: Block) -> list[Transfer]:
         current, contents = self._blocks[block.number]

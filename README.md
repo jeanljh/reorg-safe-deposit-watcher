@@ -74,8 +74,8 @@ In PowerShell, set `$env:HYPOTHESIS_PROFILE = "thorough"` first.
 ## Planted bugs
 
 Seven realistic mistakes are built in and off by default. Each has a named test that must fail when
-it is switched on, and CI checks all of them.
-See [docs/BUG_CATALOGUE.md](docs/BUG_CATALOGUE.md).
+it is switched on, and the CI workflow checks all of them. Four of the seven are caught by one test
+layer only. See [docs/BUG_CATALOGUE.md](docs/BUG_CATALOGUE.md).
 
 ## Try it by hand
 

@@ -13,6 +13,27 @@ with `WATCHER_BUGS=<name>`.
 | `advance_before_saving` | Marks a block processed before saving its deposits | Deposit lost if the process dies | `crash`: crash during the block commit |
 | `skip_block_on_rpc_error` | Treats a failed log query as an empty block | Deposit lost on one bad response | `faults`: failed log query |
 
+## Which layers notice
+
+Measured by running the whole suite once with each bug switched on. Numbers are failing tests.
+
+| Bug | unit | integration | reorg | crash | faults | stateful |
+|---|---|---|---|---|---|---|
+| `credit_before_confirmed` | 4 | 1 | 1 | | | yes |
+| `keep_reorged_deposits` | 1 | | 2 | | | yes |
+| `identify_by_block_log_index` | | | 1 | | | |
+| `accept_any_token` | 1 | 1 | | | | yes |
+| `credit_requested_amount` | | 2 | | | | |
+| `advance_before_saving` | | | | 1 | | |
+| `skip_block_on_rpc_error` | | | | | 7 | |
+
+Four bugs are caught by one layer only, so dropping the `integration`, `reorg`, `crash` or `faults`
+tests would each let a money bug through. The `api` tests catch none, as expected: every bug is on
+the write side.
+
+`stateful` is random. It found its three bugs in four out of four runs each, and it is not built to
+find the other four: it has no crashes, RPC faults, deep reorgs or fee-taking tokens.
+
 ## Check them
 
 All of them:

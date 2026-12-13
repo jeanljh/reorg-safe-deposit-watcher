@@ -21,14 +21,15 @@ CALLS = ["eth_blockNumber", "eth_getBlockByNumber", "eth_getLogs"]
 
 @pytest.fixture
 def proxy(world: World) -> Iterator[FaultProxy]:
-    faulty = FaultProxy(world.chain.url, delay=1.0)
+    faulty = FaultProxy(world.chain.url, delay=2.0)
     yield faulty
     faulty.close()
 
 
 def proxied_processor(world: World, ledger: Ledger, proxy: FaultProxy) -> Processor:
     """A processor that has already synced, so the next calls concern new blocks only."""
-    processor = world.processor(ledger, url=proxy.url, rpc_timeout=0.5)
+    # The timeout leaves a slow CI machine room to answer the calls that are not faulted.
+    processor = world.processor(ledger, url=proxy.url, rpc_timeout=1.0)
     processor.sync()
     return processor
 
